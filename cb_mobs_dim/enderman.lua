@@ -220,8 +220,108 @@ function cb_mobs_dim.teleport(ent)
 	return true
 end
 
+-- In a fight it now and then vanishes and appears right behind the player's
+-- back with a blow: a check every BEHIND_CHECK s with BEHIND_CHANCE, at most
+-- once per BEHIND_COOLDOWN s, only when the player is within BEHIND_RANGE.
+local BEHIND_CHECK, BEHIND_CHANCE, BEHIND_COOLDOWN, BEHIND_RANGE = 1, 0.25, 6, 16
+local BEHIND_DELAY = 0.3   -- s between appearing and the blow: a moment to turn round
+cb_mobs_dim.BEHIND_CHANCE = BEHIND_CHANCE
+
+-- A spot 1-2 nodes behind the player (opposite the look), on walkable ground
+-- with three free nodes above, nothing solid between it and the player.
+function cb_mobs_dim.behind_spot(player)
+	local pp = player:get_pos()
+	if not pp then
+		return nil
+	end
+	local yaw = player:get_look_horizontal()
+	local bx, bz = math.sin(yaw), -math.cos(yaw)
+	local home = pocket_of(pp)
+	local chest = vector.new(pp.x, pp.y + 1, pp.z)
+	for _, d in ipairs({ 1.6, 2.2, 1.1, }) do
+		local x, z = floor(pp.x + bx * d + 0.5), floor(pp.z + bz * d + 0.5)
+		for _, dy in ipairs({ 0, 1, -1, }) do
+			local fy = floor(pp.y + 0.5) + dy
+			local ground = loaded_def(vector.new(x, fy - 1, z))
+			local feet = vector.new(x, fy, z)
+			if ground and ground.walkable ~= false and free(feet) and free(vector.new(x, fy + 1, z))
+					and free(vector.new(x, fy + 2, z)) and pocket_of(feet) == home then
+				local clear = true
+				for hit in core.raycast(vector.new(x, fy + 1, z), chest, false, false) do
+					if hit.type == "node" then
+						local def = core.registered_nodes[core.get_node(hit.under).name]
+						if not def or def.walkable ~= false then
+							clear = false
+							break
+						end
+					end
+				end
+				if clear then
+					return vector.new(x, fy - 0.5, z)
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function cb_mobs_dim.teleport_behind(ent, player)
+	local from = ent.object:get_pos()
+	local to = from and cb_mobs_dim.behind_spot(player)
+	if not to then
+		return false
+	end
+	core.sound_play("cb_mobs_dim_enderman_teleport_src", { pos = from, max_hear_distance = 16, }, true)
+	ent.object:set_pos(to)
+	core.sound_play("cb_mobs_dim_enderman_teleport_dst", { pos = to, max_hear_distance = 16, }, true)
+	ent:yaw_to_pos(player:get_pos())
+	ent:set_velocity(0)
+	ent:set_animation("punch")
+	local obj, name = ent.object, player:get_player_name()
+	core.after(BEHIND_DELAY, function()
+		local e, p = obj:get_luaentity(), core.get_player_by_name(name)
+		if not (e and e.health > 0 and p and p:get_hp() > 0) then
+			return
+		end
+		local mp, pp = obj:get_pos(), p:get_pos()
+		if vector.distance(mp, pp) > e.reach + 1.5 then
+			return
+		end
+		e:mob_sound(e.sounds.attack)
+		p:punch(obj, 1.0, { full_punch_interval = 1.0, damage_groups = { fleshy = e.damage, }, },
+			vector.direction(mp, pp))
+		e.timer = 0   -- the next regular blow waits its turn
+	end)
+	return true
+end
+
 -- Per-entity timers kept out of staticdata.
 local wet_timer = setmetatable({}, { __mode = "k", })
+local behind_timer = setmetatable({}, { __mode = "k", })
+local behind_cooldown = setmetatable({}, { __mode = "k", })
+
+local function behind_step(self, dtime)
+	local cd = (behind_cooldown[self] or 0) - dtime
+	behind_cooldown[self] = cd > 0 and cd or nil
+	local t = (behind_timer[self] or 0) + dtime
+	behind_timer[self] = t
+	if t < BEHIND_CHECK then
+		return
+	end
+	behind_timer[self] = 0
+	local target = self.attack
+	if self.state ~= "attack" or cd > 0 or not (target and target:is_player()) or target:get_hp() <= 0 then
+		return
+	end
+	local mp, pp = self.object:get_pos(), target:get_pos()
+	if not (mp and pp) or vector.distance(mp, pp) > BEHIND_RANGE or cb_mobs_dim.rand() >= BEHIND_CHANCE then
+		return
+	end
+	if cb_mobs_dim.teleport_behind(self, target) then
+		behind_cooldown[self] = BEHIND_COOLDOWN
+	end
+end
+cb_mobs_dim.behind_step = behind_step
 
 mobs:register_mob(NAME, {
 	type = "monster",
@@ -275,6 +375,7 @@ mobs:register_mob(NAME, {
 			end
 		end
 		wet_timer[self] = t
+		behind_step(self, dtime)
 		if cb_mobs_dim.carry_step then
 			cb_mobs_dim.carry_step(self, dtime)
 		end
