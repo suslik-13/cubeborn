@@ -58,6 +58,11 @@ local function threat(self, obj)
 	if obj == self.object then
 		return false
 	end
+	-- turtle_shell: water creatures leave the wearer of a sea turtle shell alone
+	local ts = rawget(_G, "turtle_shell")
+	if ts and ts.protects(obj) then
+		return false
+	end
 	if obj:is_player() then
 		return not core.is_creative_enabled(obj:get_player_name())
 	end
