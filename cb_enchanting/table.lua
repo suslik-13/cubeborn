@@ -5,11 +5,16 @@ local E = cb_enchanting
 local S = E.S
 local NAME = "xdecor:enchantment_table"
 local MESE = { ["default:mese_crystal"] = true, ["imese:industrial_mese_crystal"] = true, }
+-- bookshelves: these, and any node of group enchanting_shelf (other mods' shelves)
 local SHELVES = { "default:bookshelf", "xdecor:bookshelf", }
 E.MAX_SHELVES = 30 / 2
 
 local function X()
 	return rawget(_G, "cb_xp")
+end
+
+local function is_shelf(name)
+	return table.indexof(SHELVES, name) > 0 or core.get_item_group(name, "enchanting_shelf") > 0
 end
 
 -- Bookshelves two nodes away (5x5 ring, the table's height and one above)
@@ -23,7 +28,7 @@ function E.shelves(pos)
 					local p = vector.offset(pos, dx, dy, dz)
 					local mid = vector.offset(pos, dx / 2 >= 0 and math.ceil(dx / 2) or math.floor(dx / 2), dy,
 						dz / 2 >= 0 and math.ceil(dz / 2) or math.floor(dz / 2))
-					if table.indexof(SHELVES, core.get_node(p).name) > 0 and core.get_node(mid).name == "air" then
+					if is_shelf(core.get_node(p).name) and core.get_node(mid).name == "air" then
 						n = n + 1
 					end
 				end
