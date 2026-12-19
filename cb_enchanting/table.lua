@@ -19,6 +19,23 @@ end
 
 -- Bookshelves two nodes away (5x5 ring, the table's height and one above)
 -- with air between them and the table.
+-- Filters other mods add: function(table_pos, shelf_pos, shelf_name) returning false
+-- when that shelf must not count for that table (the faction bookshelf counts only
+-- for the enchanting table of its own faction).
+E.shelf_filters = {}
+
+local function shelf_counts(pos, p, name)
+	if not is_shelf(name) then
+		return false
+	end
+	for _, f in ipairs(E.shelf_filters) do
+		if f(pos, p, name) == false then
+			return false
+		end
+	end
+	return true
+end
+
 local function shelf_list(pos)
 	local list = {}
 	for dy = 0, 1 do
@@ -28,7 +45,7 @@ local function shelf_list(pos)
 					local p = vector.offset(pos, dx, dy, dz)
 					local mid = vector.offset(pos, dx / 2 >= 0 and math.ceil(dx / 2) or math.floor(dx / 2), dy,
 						dz / 2 >= 0 and math.ceil(dz / 2) or math.floor(dz / 2))
-					if is_shelf(core.get_node(p).name) and core.get_node(mid).name == "air" then
+					if shelf_counts(pos, p, core.get_node(p).name) and core.get_node(mid).name == "air" then
 						list[#list + 1] = p
 					end
 				end
@@ -218,11 +235,19 @@ function E.do_enchant(pos, player, i)
 end
 
 
+-- The enchanting tables: node name -> function(pos, player) saying who may use it.
+-- xdecor's table: whoever may build there; other mods add their own (E.table_callbacks).
+local function not_protected(pos, player)
+	return not core.is_protected(pos, player:get_player_name())
+end
+local TABLES = { [NAME] = not_protected, }
+E.tables = TABLES
+
 -- Whether `name` may still use the table at `pos` (the formspec stays open
 -- while the player walks away or the area gets protected).
 local function can_use(pos, player)
-	return core.get_node(pos).name == NAME and vector.distance(player:get_pos(), pos) <= 8
-		and not core.is_protected(pos, player:get_player_name())
+	local access = TABLES[core.get_node(pos).name]
+	return access ~= nil and vector.distance(player:get_pos(), pos) <= 8 and access(pos, player)
 end
 
 function E.table_fields(player, fields)
@@ -271,28 +296,28 @@ local function refresh_viewers(pos)
 	end
 end
 
-core.register_on_mods_loaded(function()
-	local def = core.registered_nodes[NAME]
-	if not def then
-		return
+-- The node callbacks of an enchanting table for `nodename`; `access(pos, player)` says who
+-- may use it, `deny(pos, player)` (optional) tells the others why not.
+function E.table_callbacks(nodename, access, deny)
+	TABLES[nodename] = access
+	local function ok(pos, player)
+		return player and player:is_player() and access(pos, player)
 	end
-	local construct = def.on_construct
-	core.override_item(NAME, {
-		on_construct = function(pos)
-			if construct then
-				construct(pos)
-			end
-			core.get_meta(pos):set_string("formspec", "")
-		end,
+	return {
 		on_rightclick = function(pos, _, clicker)
-			if clicker and clicker:is_player() and not core.is_protected(pos, clicker:get_player_name()) then
+			if not clicker or not clicker:is_player() then
+				return
+			end
+			if access(pos, clicker) then
 				show(pos, clicker)
+			elseif deny then
+				deny(pos, clicker)
 			end
 		end,
 		on_receive_fields = function() end,
 		on_timer = glyph_timer,
 		allow_metadata_inventory_put = function(pos, listname, _, stack, player)
-			if core.is_protected(pos, player:get_player_name()) then
+			if not ok(pos, player) then
 				return 0
 			end
 			if listname == "mese" and MESE[stack:get_name()] then
@@ -303,10 +328,13 @@ core.register_on_mods_loaded(function()
 			return 0
 		end,
 		allow_metadata_inventory_take = function(pos, _, _, stack, player)
-			if core.is_protected(pos, player:get_player_name()) then
+			if not ok(pos, player) then
 				return 0
 			end
 			return stack:get_count()
+		end,
+		allow_metadata_inventory_move = function()
+			return 0
 		end,
 		on_metadata_inventory_put = function(pos)
 			refresh_viewers(pos)
@@ -314,7 +342,23 @@ core.register_on_mods_loaded(function()
 		on_metadata_inventory_take = function(pos)
 			refresh_viewers(pos)
 		end,
-	})
+	}
+end
+
+core.register_on_mods_loaded(function()
+	local def = core.registered_nodes[NAME]
+	if not def then
+		return
+	end
+	local construct = def.on_construct
+	local cb = E.table_callbacks(NAME, not_protected)
+	cb.on_construct = function(pos)
+		if construct then
+			construct(pos)
+		end
+		core.get_meta(pos):set_string("formspec", "")
+	end
+	core.override_item(NAME, cb)
 end)
 
 core.register_lbm({
