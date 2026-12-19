@@ -18,9 +18,9 @@ local function is_shelf(name)
 end
 
 -- Bookshelves two nodes away (5x5 ring, the table's height and one above)
--- with air between them and the table, at most 15.
-function E.shelves(pos)
-	local n = 0
+-- with air between them and the table.
+local function shelf_list(pos)
+	local list = {}
 	for dy = 0, 1 do
 		for dx = -2, 2 do
 			for dz = -2, 2 do
@@ -29,13 +29,37 @@ function E.shelves(pos)
 					local mid = vector.offset(pos, dx / 2 >= 0 and math.ceil(dx / 2) or math.floor(dx / 2), dy,
 						dz / 2 >= 0 and math.ceil(dz / 2) or math.floor(dz / 2))
 					if is_shelf(core.get_node(p).name) and core.get_node(mid).name == "air" then
-						n = n + 1
+						list[#list + 1] = p
 					end
 				end
 			end
 		end
 	end
-	return math.min(n, E.MAX_SHELVES)
+	return list
+end
+
+-- The bookshelves that count, at most 15.
+function E.shelves(pos)
+	return math.min(#shelf_list(pos), E.MAX_SHELVES)
+end
+
+-- Glyphs fly from a counted bookshelf to the table (xdecor's own timer
+-- looks for default:bookshelf only).
+local function glyph_timer(pos)
+	local list = shelf_list(pos)
+	if #list > 0 then
+		local p = list[math.random(#list)]
+		core.add_particle({
+			pos = p,
+			velocity = { x = pos.x - p.x, y = 2 - (p.y - pos.y), z = pos.z - p.z, },
+			acceleration = { x = 0, y = -2.2, z = 0, },
+			expirationtime = 1,
+			size = 1.5,
+			glow = 5,
+			texture = "xdecor_glyph" .. math.random(1, 18) .. ".png",
+		})
+	end
+	return true
 end
 
 local function seed(player)
@@ -266,6 +290,7 @@ core.register_on_mods_loaded(function()
 			end
 		end,
 		on_receive_fields = function() end,
+		on_timer = glyph_timer,
 		allow_metadata_inventory_put = function(pos, listname, _, stack, player)
 			if core.is_protected(pos, player:get_player_name()) then
 				return 0
