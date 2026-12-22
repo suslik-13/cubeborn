@@ -61,7 +61,7 @@ for _, p in ipairs(PATTERNS) do
 	local name = "cb_items:trim_" .. p[1]
 	core.register_craftitem(name, {
 		description = p[2] .. "\n" .. core.colorize(GREY, S("Smithing Template")) .. "\n"
-			.. core.colorize(GREY, S("Applies to: armor; with an ingot or a crystal")),
+			.. core.colorize(GREY, S("Smithing table: template + armour + an ingot or a crystal")),
 		inventory_image = "cb_items_trim_" .. p[1] .. ".png",
 		groups = { smithing_template = 1, },
 		_cb_trim = p[1],

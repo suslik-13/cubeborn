@@ -80,3 +80,56 @@ if core.registered_nodes[NAME] and cb_blocks.ws then
 		end,
 	})
 end
+
+-- The table in unified_inventory's craft guide: per template an example trim
+-- (diamond chestplate, materials taken in turn) and the netherite upgrades,
+-- so the guide shows where templates go and what they need.
+local ui = rawget(_G, "unified_inventory")
+if ui and ui.register_craft_type and ui.register_craft then
+	ui.register_craft_type("cb_smithing", {
+		description = core.formspec_escape(S("Smithing Table")),
+		icon = "cb_blocks_smithing_table_front.png",
+		width = 3,
+		height = 1,
+	})
+	core.register_on_mods_loaded(function()
+		local T = cb_items.trims
+		local armor = "3d_armor:chestplate_diamond"
+		if not core.registered_items[armor] then
+			armor = nil
+			for name in pairs(core.registered_tools) do
+				if T.piece_of(name) then
+					armor = armor and armor < name and armor or name
+				end
+			end
+		end
+		local mats = {}
+		for _, m in ipairs(T.MATERIALS) do
+			if core.registered_items[m.items[1]] then
+				mats[#mats + 1] = m
+			end
+		end
+		if armor and #mats > 0 then
+			for i, p in ipairs(T.PATTERNS) do
+				local m = mats[(i - 1) % #mats + 1]
+				local out = T.apply(armor, p, m.name)
+				if out then
+					ui.register_craft({ type = "cb_smithing", output = out:to_string(),
+						items = { "cb_items:trim_" .. p, armor, m.items[1], }, width = 3, })
+				end
+			end
+		end
+		local names = {}
+		for from in pairs(cb_items.netherite.UPGRADE) do
+			names[#names + 1] = from
+		end
+		table.sort(names)
+		for _, from in ipairs(names) do
+			local to = cb_items.netherite.UPGRADE[from]
+			if core.registered_items[from] and core.registered_items[to] then
+				ui.register_craft({ type = "cb_smithing", output = to, items = { [2] = from, [3] = SM.INGOT, },
+					width = 3, })
+			end
+		end
+	end)
+end
