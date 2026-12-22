@@ -389,6 +389,28 @@ local function golems(rec)
 	return math.max(1, math.floor(#VL.beds(nil, rec) / 10))
 end
 
+-- Golems the village sent past its norm (ones that came back after a new one
+-- had replaced them) go away, farthest from the bell first; players' golems
+-- (_home false), named or fighting ones stay.
+local function trim_golems(ents, extra, rec)
+	local bell = VL.bell(rec)
+	if not bell then
+		return
+	end
+	local list = {}
+	for _, e in ipairs(ents) do
+		local pos = e.object:get_pos()
+		if pos and type(e._home) == "table" and vector.equals(e._home, bell) and not e.attack
+				and e.state ~= "attack" and not e.tamed and (e.nametag or "") == "" then
+			list[#list + 1] = { e = e, d = vector.distance(pos, bell), }
+		end
+	end
+	table.sort(list, function(x, y) return x.d > y.d end)
+	for i = 1, math.min(extra, #list) do
+		list[i].e.object:remove()
+	end
+end
+
 -- The village around pos and its beds (breeding).
 if rawget(_G, "cb_mobs_village") then
 	cb_mobs_village.village_at = function(pos)
@@ -469,7 +491,7 @@ cb_structures.register("village", {
 	inhabitants = { kinds = {
 		house = { mobs = { { VILLAGER, 1, }, }, anchors = { "beds:bed_bottom", }, count = true, margin = 24, owns = owns,
 			on_spawn = give_bed, when = function(rec) return not rec.player and VL.villagers(rec) < VL.MIN_VILLAGERS end, },
-		center = { mobs = { { GOLEM, 1, }, }, anchors = { "cb_blocks:bell", }, norm = golems, margin = 24,
+		center = { mobs = { { GOLEM, 1, }, }, anchors = { "cb_blocks:bell", }, norm = golems, margin = 24, trim = trim_golems,
 			on_spawn = function(ent, _, rec) ent._home = VL.bell(rec) or false end, },
 	}, },
 })

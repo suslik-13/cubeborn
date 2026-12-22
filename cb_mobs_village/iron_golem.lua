@@ -12,9 +12,43 @@ V.PUMPKINS = { "farming:pumpkin_8", "farming:jackolantern", "farming:jackolanter
 -- counts golems around it, and one that wandered off was replaced again and
 -- again. _home = the bell, false = free (built by a player); golems from
 -- before this rule find their village on the first check.
-V.GOLEM_LEASH, V.GOLEM_HOME_EVERY = 16, 2
+-- A turn every few seconds did not hold it: mobs_redo turned it away at once
+-- and a chase left it wherever the target got away, so golems piled up round
+-- the bell. Now a golem past LEASH walks home itself (mobs_redo's wandering is
+-- skipped) until it is within LEASH / 2; one that gets no closer for STUCK s
+-- steps to a free spot by the bell.
+V.GOLEM_LEASH, V.GOLEM_HOME_EVERY, V.GOLEM_STUCK = 16, 2, 20
 
--- Turns the golem towards its bell when it is too far; true if it did.
+local function air(p)
+	return core.get_node(p).name == "air"
+end
+
+-- Ground with 3 nodes of air above it within 5 of c, or nil.
+function V.golem_spot(c)
+	local list = core.find_nodes_in_area_under_air(vector.offset(c, -5, -4, -5), vector.offset(c, 5, 2, 5),
+		{ "group:cracky", "group:crumbly", "group:choppy", "group:snappy", })
+	local n = #list
+	if n == 0 then
+		return nil
+	end
+	local start = math.random(n)
+	for i = 0, n - 1 do
+		local p = list[(start + i - 1) % n + 1]
+		local def = core.registered_nodes[core.get_node(p).name]
+		if def and def.walkable ~= false and air(vector.offset(p, 0, 1, 0)) and air(vector.offset(p, 0, 2, 0))
+				and air(vector.offset(p, 0, 3, 0)) then
+			return vector.offset(p, 0, 1, 0)
+		end
+	end
+end
+
+local function stand(self)
+	self:set_velocity(0)
+	self.state = "stand"
+	self:set_animation("stand")
+end
+
+-- Starts the walk home when the golem is too far from its bell; true if so.
 function V.golem_go_home(self)
 	local pos = self.object:get_pos()
 	if not pos then
@@ -28,11 +62,56 @@ function V.golem_go_home(self)
 		or vector.distance(pos, self._home) <= V.GOLEM_LEASH then
 		return false
 	end
+	self._homing = { t = 0, best = vector.distance(pos, self._home), turn = 0, look = 0, }
 	V.face(self, self._home)
 	self:set_velocity(self.walk_velocity)
 	self.state = "walk"
 	self:set_animation("walk")
 	return true
+end
+
+-- One step of the walk home; false = mobs_redo's own moves are skipped.
+function V.golem_homing_step(self, dtime)
+	local h, pos = self._homing, self.object:get_pos()
+	if not pos or not self._home or self.attack or self.state == "attack" then
+		self._homing = nil
+		return true
+	end
+	local d = vector.distance(pos, self._home)
+	if d <= V.GOLEM_LEASH / 2 then
+		self._homing = nil
+		stand(self)
+		return true
+	end
+	h.t = h.t + dtime
+	if d < h.best - 1 then
+		h.best, h.t = d, 0
+	end
+	if h.t >= V.GOLEM_STUCK then
+		self._homing = nil
+		local spot = V.golem_spot(self._home)
+		if spot then
+			self.object:set_velocity(vector.zero())
+			self.object:set_pos(spot)
+		end
+		stand(self)
+		return true
+	end
+	h.turn = h.turn + dtime
+	if h.turn >= 0.5 then
+		h.turn = 0
+		V.face(self, self._home)
+	end
+	self:set_velocity(self.walk_velocity)
+	self.state = "walk"
+	self:set_animation("walk")
+	-- it still sees monsters on the way (a chase ends the walk home)
+	h.look = h.look + dtime
+	if h.look >= 1 then
+		h.look = 0
+		self:general_attack()
+	end
+	return false
 end
 
 mobs:register_mob(NAME, cb_core.fixed_head({
@@ -71,6 +150,9 @@ mobs:register_mob(NAME, cb_core.fixed_head({
 		{ name = "flowers:rose", chance = 1, min = 0, max = 2, },
 	},
 	do_custom = function(self, dtime)
+		if self._homing then
+			return V.golem_homing_step(self, dtime)
+		end
 		self._home_t = (self._home_t or 0) + dtime
 		if self._home_t >= V.GOLEM_HOME_EVERY then
 			self._home_t = 0

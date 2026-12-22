@@ -152,18 +152,19 @@ function respawn.intact(rec, part, count_mode)
 	return present == #anchors, present
 end
 
--- How many mobs of set are there, and a name -> count table.
+-- How many mobs of set are there, a name -> count table and their entities.
 local function count(minp, maxp, set, kinh, part)
 	local m = kinh and kinh.margin or 0
-	local n, by = 0, {}
+	local n, by, ents = 0, {}, {}
 	for _, obj in ipairs(core.get_objects_in_area(vector.subtract(minp, m), vector.add(maxp, m))) do
 		local ent = obj:get_luaentity()
 		if ent and set[ent.name] and (not (kinh and kinh.owns) or kinh.owns(ent, part)) then
 			n = n + 1
 			by[ent.name] = (by[ent.name] or 0) + 1
+			ents[n] = ent
 		end
 	end
-	return n, by
+	return n, by, ents
 end
 
 local function walkable(pos)
@@ -287,7 +288,7 @@ function respawn.pass(players, now)
 			else
 				norm = respawn.norm(part, kinh)
 			end
-			local have, by = count(part.minp, part.maxp, set, kinh, part)
+			local have, by, ents = count(part.minp, part.maxp, set, kinh, part)
 			local skip
 			for name, rkey in pairs(rare or {}) do
 				if not respawn.rare_ready(id, part, rkey, (by[name] or 0) > 0) then
@@ -296,6 +297,10 @@ function respawn.pass(players, now)
 				end
 			end
 			if have >= norm then
+				-- trim(ents, extra, rec, part): optional; may remove extra ones
+				if have > norm and kinh.trim then
+					kinh.trim(ents, have - norm, rec, part)
+				end
 				return
 			end
 			-- after the count-mode anchor check, so a held part still dies
