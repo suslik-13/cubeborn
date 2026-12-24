@@ -839,9 +839,12 @@ copper block a **copper golem**, on four iron blocks in a T an iron golem; never
 A snow golem throws snowballs at monsters (they only push back, but burn fiery mobs), leaves snow behind
 in cool biomes outside protected areas and melts in hot ones and in water; shears take its pumpkin off.
 Players have no snowballs. A copper golem sorts the chest it was built next to: it carries up to 16 of
-one item to a chest within 16 nodes that already holds it, or else to an empty one (never a chest
-protected against its builder). It oxidizes over hours of activity and finally stands still as a statue
-until an axe scrapes a stage off; an empty hand makes it drop what it carries.
+one item to a chest within 16 nodes that already holds it, or else to an empty one. It walks round
+obstacles and up and down steps, but not through doors, and fills chests stacked up to three high. It
+works with default (also connected), protected, faction, technic, TechAge TA2-TA4, tubelib, digilines and
+signs_bot chests, never with locked ones nor with chests its builder may not open. It oxidizes over hours
+of activity and finally stands still as a statue until an axe scrapes a stage off; the empty hand of
+somebody who may open its home chest makes it drop what it carries.
 
 **Allays** live at pillager outposts (one per tower, back a day after it is gone). Give one an item and
 it gathers the same items lying within 32 nodes and brings them to you, or to a note block (mesecons)
