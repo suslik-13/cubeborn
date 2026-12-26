@@ -49,6 +49,13 @@ function X.on_dig(pos, nodename, digger)
 			or core.is_creative_enabled(digger:get_player_name()) then
 		return
 	end
+	-- Silk Touch gives the ore itself, which could be placed and dug again
+	-- for endless experience (Minecraft gives none either).
+	local ench = rawget(_G, "cb_enchanting")
+	if X.ORE_XP[nodename] and ench and ench.level and digger.get_wielded_item
+			and ench.level(digger:get_wielded_item(), "silk_touch") > 0 then
+		return
+	end
 	X.drop(pos, math.random(r[1], r[2]))
 end
 
