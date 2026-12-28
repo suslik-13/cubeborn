@@ -3,7 +3,9 @@
 -- Ready to breed at NEED points (bread 4, carrot/potato/beetroot 1). Farmers
 -- also take wheat and seeds and bake 3 wheat into bread; a villager with
 -- more than NEED points throws the surplus to a neighbour short of NEED.
-local F = { NEED = 12, CAP = 64, PICK_EVERY = 2, PICK_R = 2, SHARE_EVERY = 30, SHARE_R = 8, HAND_R = 3, THROW_T = 0.85, OWN_ITEM = 3, }
+local F = { NEED = 12, CAP = 64, PICK_EVERY = 2, PICK_R = 2, SHARE_EVERY = 30, SHARE_R = 8, HAND_R = 3, THROW_T = 0.85, OWN_ITEM = 3, GIFT_T = 20, }
+-- Food thrown to a neighbour is that neighbour's for GIFT_T s: it takes it from
+-- SHARE_R + PICK_R away (it walks on while the food flies), no other villager does.
 cb_mobs_village.food = F
 F.ITEM = { bread = "farming:bread", carrot = "farming:carrot", potato = "farming:potato",
 	beetroot = "farming:beetroot", wheat = "farming:wheat", seeds = "farming:seed_wheat", }
@@ -64,11 +66,20 @@ local function wants(self, kind)
 		and (not FARMER_ONLY[kind] or self._prof == "farmer")
 end
 
+-- May self take the dropped item e, d nodes away?
+local function takes(self, e, d, now)
+	local age = now - (e._cb_thrown or 0)
+	if e._cb_for and age < F.GIFT_T and e._cb_for.object:get_pos() then
+		return e._cb_for == self and age >= 1
+	end
+	return d <= F.PICK_R and not (e._cb_thrower == self and age < F.OWN_ITEM)
+end
+
 function F.pick(self)
-	local now = core.get_gametime()
-	for _, obj in ipairs(core.get_objects_inside_radius(self.object:get_pos(), F.PICK_R)) do
+	local now, pos = core.get_gametime(), self.object:get_pos()
+	for _, obj in ipairs(core.get_objects_inside_radius(pos, F.SHARE_R + F.PICK_R)) do
 		local e = obj:get_luaentity()
-		if e and e.name == "__builtin:item" and not (e._cb_thrower == self and now - (e._cb_thrown or 0) < F.OWN_ITEM) then
+		if e and e.name == "__builtin:item" and takes(self, e, vector.distance(pos, obj:get_pos()), now) then
 			local st = ItemStack(e.itemstring)
 			local kind = F.ITEMS[st:get_name()]
 			if wants(self, kind) then
@@ -148,7 +159,7 @@ function F.share(self)
 			local item = core.add_item(vector.offset(pos, 0, 1, 0), ItemStack(F.ITEM[kind] .. " " .. n))
 			if item then
 				local ie = item:get_luaentity()
-				ie._cb_thrower, ie._cb_thrown = self, core.get_gametime()
+				ie._cb_thrower, ie._cb_thrown, ie._cb_for = self, core.get_gametime(), target:get_luaentity()
 				local dir = vector.direction(pos, at)
 				item:set_velocity(vector.new(dir.x * speed, 3, dir.z * speed))
 			end

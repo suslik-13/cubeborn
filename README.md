@@ -1078,6 +1078,15 @@ Levels and points (as in Minecraft): "Points" is the total a player needs to hav
 - **Off switch:** `cubeborn.xp = false` in `minetest.conf` turns all of it off (no orbs, bar, `/xp`,
   level limits or costs; enchanting takes only mese). Stored experience is kept for when it is back on.
 
+## Achievements (`cb_awards`, needs the awards mod)
+
+55 achievements for the modpack's content: dimensions and structures, bosses and other monsters,
+trading and raids, animals and golems, netherite, trims, vaults, archaeology, music discs,
+enchanting, potions, beacons and experience levels. The awards window shows their progress. What a
+player did before the mod was installed is not known, only the experience level counts at once.
+`list.lua` holds the list, `hooks.lua` the events; an achievement whose part of the modpack is
+missing on a server is not registered.
+
 ## Mobs (`cb_mobs_dim`, needs mobs_redo)
 
 - Blaze (`cb_mobs_dim:blaze`): 20 HP, flies and shoots fireballs that set unprotected air on fire;

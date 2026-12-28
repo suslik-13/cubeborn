@@ -51,6 +51,11 @@ local function find_class(name)
 	if not core.registered_tools[name] then
 		return nil
 	end
+	-- tools that say what they are (x_obsidianmese:sword also chops wood and
+	-- was taken for an axe: efficiency instead of sharpness)
+	if (groups.sword or 0) > 0 then
+		return "sword"
+	end
 	for _, nc in ipairs(E.NAME_CLASS) do
 		if name:find(nc[1], 1, true) then
 			return nc[2]
