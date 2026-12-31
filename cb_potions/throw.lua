@@ -148,6 +148,7 @@ core.register_entity("cb_potions:thrown", {
 		self._item, self._thrower, self._age = d.item or self._item, d.thrower, d.age or 0
 		self.object:set_properties({ textures = { self._item, }, })
 		self.object:set_acceleration(vector.new(0, -CP.SPLASH.GRAVITY, 0))
+		self._last = self.object:get_pos()
 	end,
 	get_staticdata = function(self)
 		return core.serialize({ item = self._item, thrower = self._thrower, age = self._age, })
@@ -158,6 +159,11 @@ core.register_entity("cb_potions:thrown", {
 		if self._age > CP.SPLASH.LIFE then
 			self.object:remove()
 			return
+		end
+		local wall = cb_core.wall_between(self._last or pos, pos)
+		self._last = pos
+		if wall then
+			return hit(self, wall)
 		end
 		local node = core.registered_nodes[core.get_node(pos).name]
 		if not node or node.walkable or node.liquidtype ~= "none" then

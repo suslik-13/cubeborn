@@ -224,6 +224,7 @@ core.register_entity(BULLET, {
 	_age = 0,
 	_steer = 0,
 	on_activate = function(self)
+		self._last = self.object:get_pos()
 		self.object:set_animation({ x = 0, y = 120, }, 30)
 	end,
 	on_punch = function(self)
@@ -240,8 +241,14 @@ core.register_entity(BULLET, {
 			self.object:remove()
 			return
 		end
+		-- walls stop it, at any speed of the server
+		if cb_core.wall_between(self._last, pos) then
+			self.object:remove()
+			return
+		end
+		self._last = pos
 		local aim = vector.offset(tp, 0, 1, 0)
-		if vector.distance(pos, aim) < 1 then
+		if vector.distance(pos, aim) < 1 and not cb_core.wall_between(pos, aim) then
 			t:punch(self.object, 1, { full_punch_interval = 1, damage_groups = { fleshy = Sh.BULLET_DAMAGE, }, }, nil)
 			if t:is_player() then
 				cb_mobs_dim.levitate(t, Sh.LEVITATION)
@@ -252,10 +259,6 @@ core.register_entity(BULLET, {
 		if self._steer >= 0.25 then
 			self._steer = 0
 			self.object:set_velocity(vector.multiply(vector.direction(pos, aim), Sh.BULLET_SPEED))
-		end
-		local node = core.registered_nodes[core.get_node(vector.round(pos)).name]
-		if node and node.walkable ~= false and self._age > 0.5 then
-			self.object:remove()
 		end
 	end,
 })

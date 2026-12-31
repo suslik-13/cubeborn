@@ -17,6 +17,7 @@ dofile(modpath .. "/effects_potions.lua")
 dofile(modpath .. "/effects_haste.lua")
 dofile(modpath .. "/bossbar.lua")
 dofile(modpath .. "/doors.lua")
+dofile(modpath .. "/walls.lua")
 
 core.register_privilege("cb_admin", {
 	description = cb_core.S("Can manage Cubeborn dimensions and structures"),

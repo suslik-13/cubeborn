@@ -70,9 +70,19 @@ core.register_entity(T.WIND_CHARGE, {
 		collisionbox = { -0.15, -0.15, -0.15, 0.15, 0.15, 0.15, }, static_save = false,
 	},
 	_life = 0,
+	on_activate = function(self)
+		self._last = self.object:get_pos()
+	end,
 	on_step = function(self, dtime)
 		self._life = self._life + dtime
 		local pos = self.object:get_pos()
+		local wall = cb_core.wall_between(self._last, pos)
+		self._last = pos
+		if wall then
+			T.burst(wall)
+			self.object:remove()
+			return
+		end
 		if self._life > 10 then
 			self.object:remove()
 			return
@@ -86,7 +96,8 @@ core.register_entity(T.WIND_CHARGE, {
 		end
 		for _, obj in ipairs(core.get_objects_inside_radius(pos, 1)) do
 			local e = obj:get_luaentity()
-			if obj ~= self._shooter and not is_breeze(obj) and (obj:is_player() or (e and e._cmi_is_mob)) then
+			if obj ~= self._shooter and not is_breeze(obj) and (obj:is_player() or (e and e._cmi_is_mob))
+					and not cb_core.wall_between(pos, vector.offset(obj:get_pos(), 0, 0.5, 0)) then
 				T.charge_hit(self, obj)
 				self.object:remove()
 				return

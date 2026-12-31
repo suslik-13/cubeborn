@@ -81,7 +81,11 @@ function TR.dispenser_fire(pos)
 		return nil
 	end
 	local dir = TR.dispenser_dir(pos)
-	local obj = core.add_entity(vector.add(pos, vector.multiply(dir, 0.8)), "cb_structures:trap_arrow")
+	local from = vector.add(pos, vector.multiply(dir, 0.8))
+	if cb_core.in_wall(from) then
+		return nil -- a block right in front: the arrow would come out behind it
+	end
+	local obj = core.add_entity(from, "cb_structures:trap_arrow")
 	local ent = obj and obj:get_luaentity()
 	if ent then
 		ent.switch, ent.owner_id = 1, "cb_structures:trap"
