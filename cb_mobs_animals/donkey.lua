@@ -1,6 +1,7 @@
 -- Donkey and mule (spec cycle 4, 8b): tamed with wheat, apples or carrots,
 -- then the owner can saddle and ride them and give them a chest (15 slots,
--- sneak + right-click opens it; cb_mobs_trader's llama chest). A donkey and
+-- sneak + right-click opens it; cb_mobs_trader's llama chest) and catch them
+-- with a lasso once the chest is empty. A donkey and
 -- a horse (mob_horse) in love make a mule; mules do not breed.
 -- A.horse_def builds the shared Mineclonia horse model for undead horses too.
 local S = cb_mobs_animals.S
@@ -103,7 +104,7 @@ function A.horse_def(tex, scale, extra)
 			if not (clicker and clicker:is_player()) then
 				return
 			end
-			if (self._feed_count and A.feed(self, clicker)) or A.chest_click(self, clicker)
+			if A.catch(self, clicker) or (self._feed_count and A.feed(self, clicker)) or A.chest_click(self, clicker)
 					or A.saddle_click(self, clicker) then
 				return
 			end
@@ -139,7 +140,8 @@ local SOUNDS = { random = "cb_mobs_animals_donkey_random", damage = "cb_mobs_ani
 local function config(title, mule)
 	return { _need_tame = true, _tame_by_food = true, _feed_count = 6, _ride_speed = 5, _strength = 5,
 		_chest_title = title, _on_saddle = retexture, _rider_at = { x = 0, y = 4, z = -1, },
-		_rider_eye = { x = 0, y = 6, z = 0, }, _mule_t = not mule and 1 or nil, }
+		_rider_eye = { x = 0, y = 6, z = 0, }, _mule_t = not mule and 1 or nil,
+		_catch_hint = S("Tame it with wheat, apples or carrots, then catch it with a lasso."), }
 end
 
 mobs:register_mob(A.DONKEY, A.horse_def("cb_mobs_animals_donkey.png", 0.86, { follow = FOOD, sounds = SOUNDS, }))

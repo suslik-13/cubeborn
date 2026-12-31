@@ -43,3 +43,6 @@ Pitcher Pod=
 Snow Golem=
 Copper Golem=
 Allay=
+Feed the camel a cactus to make it yours, then catch it with a lasso.=
+Tame it with wheat, apples or carrots, then catch it with a lasso.=
+Empty its chest first.=

@@ -3,7 +3,8 @@
 -- behind as a passenger (right-click again to get off). It steps up 1.5
 -- nodes and cannot jump: the driver's jump key is a dash (three times the
 -- speed for 0.7 s, then 2.75 s to recover). Left alone it now and then sits
--- down to rest for 30-60 s. Cactus heals and breeds it.
+-- down to rest for 30-60 s. Cactus heals and breeds it, and makes whoever
+-- feeds a camel nobody owns its owner, who can catch it with a lasso.
 local S = cb_mobs_animals.S
 local A = cb_mobs_animals
 A.CAMEL = "cb_mobs_animals:camel"
@@ -134,6 +135,8 @@ mobs:register_mob(A.CAMEL, {
 		end
 		if self._passenger == clicker then
 			A.camel_unseat(self)
+		elseif A.catch(self, clicker) then
+			return
 		elseif not (A.feed(self, clicker) or A.saddle_click(self, clicker) or A.mount_click(self, clicker)) then
 			A.camel_passenger(self, clicker)
 		end
@@ -154,5 +157,6 @@ mobs:register_mob(A.CAMEL, {
 	end,
 })
 A.CFG[A.CAMEL] = { _rider_at = { x = 0, y = 19.5, z = 4, }, _rider_eye = { x = 0, y = 12, z = 4, },
-	_ride_speed = SPEED, _feed_count = 1, }
+	_ride_speed = SPEED, _feed_count = 1, _tame_by_food = true,
+	_catch_hint = S("Feed the camel a cactus to make it yours, then catch it with a lasso."), }
 mobs:register_egg(A.CAMEL, S("Camel"), "cb_mobs_animals_camel.png", 1)

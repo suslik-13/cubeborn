@@ -50,6 +50,43 @@ function A.saddle_click(self, clicker)
 	return true
 end
 
+-- Whether the animal's chest holds anything; an open one is saved and freed.
+local function loaded(self)
+	local TR = rawget(_G, "cb_mobs_trader")
+	if TR and self._chest and self._lid then
+		TR.save_chest(self)
+		TR.release_chest(self._lid)
+	end
+	for _, s in ipairs(self._chest and self._inv or {}) do
+		if s ~= "" then
+			return true
+		end
+	end
+	return false
+end
+
+-- A click with a lasso or a net on an animal with a _catch_hint: true = it
+-- was about catching, nobody is mounted by it. The owner's lasso takes it
+-- into the inventory with its saddle and empty chest; one with riders stays.
+function A.catch(self, clicker)
+	local tool = clicker:get_wielded_item():get_name()
+	if not self._catch_hint or self.driver == clicker or (tool ~= "mobs:lasso" and tool ~= "mobs:net") then
+		return false
+	end
+	if self.driver or self._passenger then
+		return true
+	end
+	local name = clicker:get_player_name()
+	if tool == "mobs:net" or not self.tamed or not self.owner or self.owner == "" then
+		core.chat_send_player(name, self._catch_hint)
+	elseif self.owner == name and loaded(self) then
+		core.chat_send_player(name, A.S("Empty its chest first."))
+	else
+		mobs:capture_mob(self, clicker, nil, nil, 100, false, nil)
+	end
+	return true
+end
+
 function A.mount_click(self, clicker)
 	if self.driver then
 		if self.driver == clicker then
