@@ -534,6 +534,9 @@ function V.step(self, dtime)
 		cb_mobs_village.breeding.cancel(self)
 		return true
 	end
+	if not self._child then
+		cb_mobs_village.food.heal(self, dt)
+	end
 	if home then
 		cb_mobs_village.breeding.cancel(self)
 	end

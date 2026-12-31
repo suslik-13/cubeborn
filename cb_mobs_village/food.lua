@@ -3,7 +3,8 @@
 -- Ready to breed at NEED points (bread 4, carrot/potato/beetroot 1). Farmers
 -- also take wheat and seeds and bake 3 wheat into bread; a villager with
 -- more than NEED points throws the surplus to a neighbour short of NEED.
-local F = { NEED = 12, CAP = 64, PICK_EVERY = 2, PICK_R = 2, SHARE_EVERY = 30, SHARE_R = 8, HAND_R = 3, THROW_T = 0.85, OWN_ITEM = 3, GIFT_T = 20, }
+-- A wounded villager eats one item every EAT_EVERY s: 1 hp per point.
+local F = { NEED = 12, EAT_EVERY = 4, CAP = 64, PICK_EVERY = 2, PICK_R = 2, SHARE_EVERY = 30, SHARE_R = 8, HAND_R = 3, THROW_T = 0.85, OWN_ITEM = 3, GIFT_T = 20, }
 -- Food thrown to a neighbour is that neighbour's for GIFT_T s: it takes it from
 -- SHARE_R + PICK_R away (it walks on while the food flies), no other villager does.
 cb_mobs_village.food = F
@@ -58,6 +59,44 @@ function F.consume(self)
 		while need > 0 and F.take(self, kind, 1) do
 			need = need - F.POINTS[kind]
 		end
+	end
+end
+
+local function hearts(self)
+	core.add_particlespawner({ amount = 4, time = 1, attached = self.object,
+		minpos = vector.new(-0.3, 1.8, -0.3), maxpos = vector.new(0.3, 2.2, 0.3),
+		minvel = vector.new(0, 0.5, 0), maxvel = vector.new(0, 1, 0), minexptime = 1, maxexptime = 1.5,
+		texture = "mobs_heart_particle.png", glow = 4, })
+end
+
+-- Eats one item if wounded: the most filling one that is not partly wasted,
+-- else the least filling one. true if it ate.
+function F.eat(self)
+	local max = self.object:get_properties().hp_max
+	local lost = max - (self.health or max)
+	if lost <= 0 or lost >= max then
+		return false -- unhurt or dying
+	end
+	local best
+	for _, kind in ipairs(SPEND) do -- most filling first
+		if F.count(self, kind) > 0 and (not best or F.POINTS[best] > lost) then
+			best = kind
+		end
+	end
+	if not best or not F.take(self, best, 1) then
+		return false
+	end
+	self.health = math.min(max, self.health + F.POINTS[best])
+	hearts(self)
+	return true
+end
+
+-- From the villager's step (adults, awake, no monster near).
+function F.heal(self, dt)
+	self._eat_t = (self._eat_t or 0) + dt
+	if self._eat_t >= F.EAT_EVERY then
+		self._eat_t = 0
+		F.eat(self)
 	end
 end
 

@@ -665,7 +665,8 @@ the notes needed and giving change.
 
 Villagers keep a food stock (bread, carrots, potatoes, beetroots; farmers also wheat and seeds):
 they pick up dropped food, farmers bake 3 wheat into bread, and a villager with more than it needs
-throws the rest to a neighbour short of it (within 8 nodes). Two villagers with 12 food points each (bread 4, the rest 1),
+throws the rest to a neighbour short of it (within 8 nodes). A wounded villager, awake
+and with no monster near, eats from the stock every 4 s: 1 hp per food point, hearts show it. Two villagers with 12 food points each (bread 4, the rest 1),
 by day and with a free bed in their village (never outside villages), have a child after 5 s
 of hearts; the parents rest 5 minutes. Children are half size, run faster, do not trade or work and
 grow up after 20 minutes of game time. Farmers harvest ripe wheat, carrots, potatoes and beetroots
