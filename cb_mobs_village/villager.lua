@@ -672,8 +672,18 @@ mobs:register_mob(NAME, {
 
 mobs:register_egg(NAME, S("Villager"), "default_wood.png", 1)
 
+-- Monsters of other mods that fly through walls: no house or golem keeps a
+-- villager safe from them, so they leave villagers and other NPCs alone.
+V.WALL_PASSERS = { "mobs_ghost_redo:ghost", }
+
 -- Villagers run from every mobs_redo monster.
 core.register_on_mods_loaded(function()
+	for _, name in ipairs(V.WALL_PASSERS) do
+		local def = core.registered_entities[name]
+		if def then
+			def.attack_npcs = false
+		end
+	end
 	local list = {}
 	for name, def in pairs(core.registered_entities) do
 		if def._cmi_is_mob and def.type == "monster" then
