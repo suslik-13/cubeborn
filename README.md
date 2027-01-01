@@ -200,7 +200,9 @@ Village and helpers:
   minimum corner. Work runs in the background; progress is reported in chat.
 - `/cb_dim info` — pockets and their state.
 - `/cb_dim remove <nether|end>` — unregister a pocket; its blocks stay.
-- `/cb_spawn <list|structure> [x y z]` — build a structure (see Structures); `/help cb_spawn` names them all.
+- `/cb_spawn <list|structure> [x y z] [force]` — build a structure (see Structures); `/help cb_spawn` names them all.
+  The ocean monument always stands at sea level and needs deep water; with `force` it is built anywhere: it cuts its
+  basin into the ground and everything above it is taken away.
 - `/cb_find` — which structures the world has: every type with its number and the nearest one, and the types
   it has none of. `/cb_find <structure>` lists the 10 nearest, `/cb_find tp <number|structure>` goes there.
 - `/cb_scatter <structure> <N>` — spread a structure over the map that already exists: every

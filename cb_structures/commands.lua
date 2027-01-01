@@ -1,10 +1,10 @@
 -- /cb_spawn: admins build structures.
 local S = cb_structures.S
 
-local USAGE = S("Usage: /cb_spawn <list|structure> [x y z]")
+local USAGE = S("Usage: /cb_spawn <list|structure> [x y z] [force]")
 
 core.register_chatcommand("cb_spawn", {
-	params = "<list|structure> [x y z]",
+	params = "<list|structure> [x y z] [force]",
 	description = S("Build a structure"),
 	privs = { cb_admin = true, },
 	func = function(name, param)
@@ -32,6 +32,13 @@ core.register_chatcommand("cb_spawn", {
 		local def = cb_structures.get_type(what)
 		if variant and table.indexof(def.variants or {}, variant) < 0 then
 			return false, S("Unknown variant '@1' of '@2'.", variant, what)
+		end
+		-- force: the structure makes its place itself (the ocean monument)
+		local before = rest:match("^(.-)%s*force$")
+		local force = before ~= nil
+		rest = before or rest
+		if force and not def.force_above then
+			return false, S("'@1' has no use for the word force.", what)
 		end
 		local origin
 		if rest ~= "" then
@@ -68,7 +75,7 @@ core.register_chatcommand("cb_spawn", {
 			else
 				core.chat_send_player(name, res.msg)
 			end
-		end, nil, { variant = variant, here = true, })
+		end, nil, { variant = variant, here = true, force = force, })
 		return true
 	end,
 })
@@ -150,7 +157,7 @@ core.register_chatcommand("cb_mob", {
 core.register_on_mods_loaded(function()
 	local cmd = core.registered_chatcommands.cb_spawn
 	if cmd then
-		cmd.params = "<list|" .. names_line() .. "> [x y z]"
+		cmd.params = "<list|" .. names_line() .. "> [x y z] [force]"
 	end
 	local mob = core.registered_chatcommands.cb_mob
 	if mob then

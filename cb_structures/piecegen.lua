@@ -295,8 +295,13 @@ function A.fisher_yates(t, rng)
 end
 
 -- An entity once the piece is on the map.
+-- A structure written in columns runs its code once for each of them: only the
+-- column that holds the place makes the mob.
 function A.create_entity(x, y, z, name)
 	local pos = A.to_world(x, y, z)
+	if ctx.get(pos) == "ignore" then
+		return
+	end
 	ctx.after(function()
 		if core.registered_entities[name] then
 			core.add_entity(pos, name)

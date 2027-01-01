@@ -287,6 +287,9 @@ end
 -- heights) because the admin asks for it. Types with a plan()
 -- first emerge their `prepare` area, then plan (reading the map); the plan
 -- is kept in the build job so that the layout never reads the map again.
+-- opts.force: a type with force_above (the ocean monument) makes its place
+-- itself where there is none; that many nodes above the sea are looked at.
+-- def.fixed_y: the type stands at this height whatever origin.y is.
 function cb_structures.place(name, origin, owner, callback, seed, opts)
 	opts = opts or {}
 	local def = cb_structures.get_type(name)
@@ -294,6 +297,9 @@ function cb_structures.place(name, origin, owner, callback, seed, opts)
 		return callback({ ok = false, msg = S("Unknown structure '@1'.", name), })
 	end
 	seed = seed or math.random(1, 2147483646)
+	if def.fixed_y then
+		origin = vector.new(origin.x, def.fixed_y, origin.z)
+	end
 	local variant
 	if def.variants then
 		variant = opts.variant or def.pick_variant(origin)
@@ -348,9 +354,9 @@ function cb_structures.place(name, origin, owner, callback, seed, opts)
 		return go(nil)
 	end
 	local pr = def.prepare
-	emerge(vector.offset(origin, -pr.radius, -pr.below, -pr.radius), vector.offset(origin, pr.radius, pr.above, pr.radius),
+	emerge(vector.offset(origin, -pr.radius, -pr.below, -pr.radius), vector.offset(origin, pr.radius, opts.force and def.force_above or pr.above, pr.radius),
 		function()
-			local plan, err = def.plan(vector.copy(origin), seed, variant, opts.here)
+			local plan, err = def.plan(vector.copy(origin), seed, variant, opts.here, opts.force)
 			if not plan then
 				return callback({ ok = false, msg = err, })
 			end

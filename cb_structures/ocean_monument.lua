@@ -6,7 +6,9 @@
 -- (the generator runs for each, writes outside the column are dropped); the
 -- rooms are parts for guardians, the two wings and the penthouse for the
 -- three elder guardians (rare, like other rare inhabitants). Placed only by
--- admins (/cb_spawn, /cb_scatter).
+-- admins (/cb_spawn, /cb_scatter). /cb_spawn ... force builds it in shallow
+-- water or under land too: the monument cuts its own basin below the sea, and
+-- what stands over it is taken away up to the open sky.
 local S = cb_structures.S
 local A = cb_structures.piecegen
 
@@ -16,7 +18,7 @@ cb_structures.monument_nodes = {
 }
 local gen = dofile(core.get_modpath("cb_structures") .. "/ocean_monument_pieces.lua")
 
-local OM = { SEA = 63, SIZE = 58, STRUT = 40, COLUMN = 16, DEPTH = 20, }
+local OM = { SEA = 63, SIZE = 58, STRUT = 40, COLUMN = 16, DEPTH = 20, FORCE_ABOVE = 110, }
 cb_structures.ocean_monument = OM
 local GUARDIAN, ELDER = "cb_mobs_water:guardian", "cb_mobs_water:elder_guardian"
 local WATER = { ["default:water_source"] = true, ["default:water_flowing"] = true, }
@@ -43,13 +45,36 @@ function OM.probe(x, z)
 	return true
 end
 
+-- The height of the highest node over the footprint, 2 (the first air over the
+-- sea) where there is only air.
+local function top_of(origin)
+	local r = OM.SIZE / 2 + 5
+	local a, b = vector.new(origin.x - r, 2, origin.z - r), vector.new(origin.x + r, OM.FORCE_ABOVE, origin.z + r)
+	local vm = VoxelManip()
+	local e1, e2 = vm:read_from_map(a, b)
+	local va, data = VoxelArea(e1, e2), vm:get_data()
+	local air, ignore = core.CONTENT_AIR, core.CONTENT_IGNORE
+	for y = b.y, a.y, -1 do
+		for i in va:iter(a.x, y, a.z, b.x, y, b.z) do
+			if data[i] ~= air and data[i] ~= ignore then
+				return y
+			end
+		end
+	end
+	return 2
+end
+
 -- Deep water over the footprint: 9 columns, water from 0 down to -DEPTH.
-function OM.plan(origin)
+-- force: any place will do, plan.top is how high it is cleared.
+function OM.plan(origin, _, _, _, force)
+	if force then
+		return { ok = true, top = top_of(origin), }
+	end
 	for _, dx in ipairs({ -26, 0, 26, }) do
 		for _, dz in ipairs({ -26, 0, 26, }) do
 			for y = 0, -OM.DEPTH, -4 do
 				if not WATER[core.get_node(vector.new(origin.x + dx, y, origin.z + dz)).name] then
-					return nil, S("An ocean monument needs deep water (@1 nodes below the sea) all around.", OM.DEPTH)
+					return nil, S("An ocean monument needs deep water (@1 nodes below the sea) all around. /cb_spawn with the word force digs the place.", OM.DEPTH)
 				end
 			end
 		end
@@ -72,7 +97,7 @@ local function sea_floor(base)
 	end
 end
 
-function OM.layout(origin, seed)
+function OM.layout(origin, seed, plan)
 	local o = level_origin(origin)
 	local meta = gen.create_base(A.rng(seed), 0, 0)
 	local bb = meta.bbox
@@ -83,9 +108,16 @@ function OM.layout(origin, seed)
 	-- the graded clearing reaches 5 beyond the walls; struts reach the floor
 	local lo = vector.new(o.x + bb[1] - 5, o.y + base - OM.STRUT, o.z - bb[6] - 5)
 	local hi = vector.new(o.x + bb[4] + 5, o.y + math.max(bb[5], OM.SEA + 1), o.z - bb[3] + 5)
+	local top = plan and plan.top
+	if top then
+		hi.y = math.max(hi.y, top)
+	end
 	local out = {}
 	local function build(ctx)
 		A.begin(ctx, o)
+		if top then
+			ctx.fill(vector.new(lo.x, 2, lo.z), hi, "air")
+		end
 		A.level.preset.sea_level = OM.SEA
 		A.heightmap = sea_floor(base)
 		A.handlers["mcl_levelgen:monument_elder_guardian"] = function(x, y, z)
@@ -113,6 +145,8 @@ cb_structures.register("ocean_monument", {
 	description = S("Ocean Monument"),
 	dims = { "overworld", },
 	water = true,
+	fixed_y = 1,
+	force_above = OM.FORCE_ABOVE,
 	prepare = { radius = 40, below = 64, above = 4, },
 	plan = OM.plan,
 	probe = OM.probe,
