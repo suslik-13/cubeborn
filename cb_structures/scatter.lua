@@ -4,13 +4,15 @@
 -- New ones go where the map is already generated: candidate spots whose
 -- column or building area holds an ungenerated mapblock are skipped, so
 -- nothing new is generated. A cell is split into as many slots as it needs
--- and each slot tries a few random spots, which keeps them spread out.
+-- and each slot tries a few random spots, which keeps them spread out. A
+-- type that fits few places (def.probe(x, z): a cheap look, no generating;
+-- the ocean monument) is searched for over the whole slot instead.
 -- One spot is examined at a time (a column read and a few mapblock loads),
 -- then cb_structures.place does its usual checks (protection, other
 -- structures) and builds through the job queue. The run lives in memory:
 -- after a restart run it again; what was placed counts as existing.
 local S = cb_structures.S
-local SC = { CELL = 1000, TRIES = 6, STEP = 0.2, }
+local SC = { CELL = 1000, TRIES = 6, STEP = 0.2, PROBE_GRID = 24, PROBES = 24, }
 cb_structures.scatter_state = nil
 
 -- Underground types (y range or flagged) go 30 nodes below the ground.
@@ -234,6 +236,37 @@ local function cell_ungenerated(cell)
 	return true
 end
 
+-- The next spot of a slot that the type's probe() likes, looking at most
+-- SC.PROBES grid points a call. Returns x, z; nil = not yet; false = the slot
+-- has no (more) such spot. The points come in a shuffled order of the slot.
+local function probe_slot(st, slot)
+	local G = SC.PROBE_GRID
+	if not slot.points then
+		slot.points, slot.pi = {}, 0
+		for x = slot.x0 + G / 2, slot.x0 + slot.w - 1, G do
+			for z = slot.z0 + G / 2, slot.z0 + slot.h - 1, G do
+				slot.points[#slot.points + 1] = { math.floor(x), math.floor(z), }
+			end
+		end
+		for i = #slot.points, 2, -1 do
+			local j = st.rand(i)
+			slot.points[i], slot.points[j] = slot.points[j], slot.points[i]
+		end
+	end
+	local def = cb_structures.get_type(st.name)
+	for _ = 1, SC.PROBES do
+		slot.pi = slot.pi + 1
+		local p = slot.points[slot.pi]
+		if not p then
+			return false
+		end
+		if def.probe(p[1], p[2]) then
+			return p[1], p[2]
+		end
+	end
+	return nil
+end
+
 local function say(st, msg)
 	core.log("action", "[cubeborn] scatter " .. st.name .. ": " .. core.get_translated_string("en", msg))
 	if st.owner and core.get_player_by_name(st.owner) then
@@ -261,7 +294,8 @@ local function next_cell(st, skipped)
 		st.on_cell(st)
 	end
 	local key = cell.minp.x .. "," .. cell.minp.z
-	if st.seed and ((st.skip and st.skip[key]) or cell_ungenerated(cell)) then
+	local def = cb_structures.get_type(st.name)
+	if (st.seed or def and def.probe) and ((st.skip and st.skip[key]) or cell_ungenerated(cell)) then
 		-- up to 64 empty cells a server step; remembered for the next types
 		if st.skip then
 			st.skip[key] = true
@@ -314,12 +348,20 @@ function step(st)
 		return core.after(1, step, st)
 	end
 	st.try = st.try + 1
-	if st.try > SC.TRIES then
+	local x, z
+	if cb_structures.get_type(st.name).probe then
+		x, z = probe_slot(st, slot)
+		if x == nil then
+			return core.after(wait, step, st)
+		end
+	elseif st.try <= SC.TRIES then
+		x = math.floor(slot.x0 + slot.w * (0.15 + 0.7 * st.rand()))
+		z = math.floor(slot.z0 + slot.h * (0.15 + 0.7 * st.rand()))
+	end
+	if not x then
 		st.si, st.try = st.si + 1, 0
 		return core.after(0, step, st)
 	end
-	local x = math.floor(slot.x0 + slot.w * (0.15 + 0.7 * st.rand()))
-	local z = math.floor(slot.z0 + slot.h * (0.15 + 0.7 * st.rand()))
 	local origin, why = (st.spot or SC.spot)(st.name, x, z)
 	if not origin then
 		if why == "biome" and st.biome_once then

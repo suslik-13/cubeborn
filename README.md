@@ -201,6 +201,8 @@ Village and helpers:
 - `/cb_dim info` — pockets and their state.
 - `/cb_dim remove <nether|end>` — unregister a pocket; its blocks stay.
 - `/cb_spawn <list|structure> [x y z]` — build a structure (see Structures); `/help cb_spawn` names them all.
+- `/cb_find` — which structures the world has: every type with its number and the nearest one, and the types
+  it has none of. `/cb_find <structure>` lists the 10 nearest, `/cb_find tp <number|structure>` goes there.
 - `/cb_scatter <structure> <N>` — spread a structure over the map that already exists: every
   1000×1000 square gets N of them (those already there count; squares cut by the map edge get
   their share), spaced out, on free unprotected ground in fitting biomes. Areas the map generator

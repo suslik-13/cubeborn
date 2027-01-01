@@ -28,6 +28,21 @@ local function level_origin(origin)
 	return vector.new(origin.x - OM.SIZE / 2, 2 - OM.SEA, origin.z + OM.SIZE / 2)
 end
 
+-- Cheap look for /cb_populate and /cb_scatter: water at the needed depth
+-- under the middle, then under the corners. Nothing is generated; each look
+-- loads one mapblock.
+function OM.probe(x, z)
+	local vm = VoxelManip()
+	for _, o in ipairs({ { 0, 0, }, { -26, -26, }, { 26, 26, }, { -26, 26, }, { 26, -26, }, }) do
+		local p = vector.new(x + o[1], -OM.DEPTH, z + o[2])
+		vm:read_from_map(p, p)
+		if not WATER[vm:get_node_at(p).name] then
+			return false
+		end
+	end
+	return true
+end
+
 -- Deep water over the footprint: 9 columns, water from 0 down to -DEPTH.
 function OM.plan(origin)
 	for _, dx in ipairs({ -26, 0, 26, }) do
@@ -100,6 +115,7 @@ cb_structures.register("ocean_monument", {
 	water = true,
 	prepare = { radius = 40, below = 64, above = 4, },
 	plan = OM.plan,
+	probe = OM.probe,
 	layout = OM.layout,
 	inhabitants = { kinds = {
 		room = { mobs = { { GUARDIAN, 1, }, }, volume = 500, max = 2, },
